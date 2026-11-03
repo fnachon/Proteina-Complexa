@@ -138,8 +138,8 @@ python -m pip install graphein==1.7.7 --no-deps
 python -m pip install "atomworks[ml,openbabel,dev]"     # also provides rdkit + openbabel for ligand workflows
 
 # ColabDesign / AF2 on JAX (Python 3.13 compatibility pins)
-python -m pip install colabdesign==1.1.1 alphafold-colabfold==2.3.7 chex==0.1.86 dm-haiku==0.0.12 optax==0.2.2 flax==0.9.0
-python -m pip install jax-mps
+python -m pip install colabdesign==1.1.1 alphafold-colabfold==2.3.7 chex==0.1.86 dm-haiku==0.0.16 optax==0.2.2 flax==0.9.0
+python -m pip install "jax-mps>=0.9,<0.10"   # newer jax-mps needs jax>=0.10, which dm-haiku (AF2) cannot import
 python -m pip install -e community_models/colabdesign
 
 # tmol with the Metal backend (not in PyPI yet; see the tmol note below)

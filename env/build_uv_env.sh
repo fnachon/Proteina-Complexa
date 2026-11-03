@@ -216,11 +216,12 @@ if [ "$FULL_INSTALL" = true ]; then
             colabdesign==1.1.1 \
             alphafold-colabfold==2.3.7 \
             chex==0.1.86 \
-            dm-haiku==0.0.12 \
+            dm-haiku==0.0.16 \
             optax==0.2.2 \
             flax==0.9.0
         echo "      -> JAX + jax-mps (experimental Apple Silicon backend)..."
-        if ! uv pip install jax-mps; then
+        # jax-mps >= 0.10 needs jax >= 0.10, which dm-haiku (used by AF2/ColabDesign) cannot import.
+        if ! uv pip install "jax-mps>=0.9,<0.10"; then
             echo "Warning: jax-mps install failed; falling back to jax-metal compatibility pins."
             uv pip install jax==0.4.38 jaxlib==0.4.38 jax-metal==0.1.0
         fi
