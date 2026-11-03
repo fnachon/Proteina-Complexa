@@ -161,8 +161,8 @@ echo "      Python: $(which python)"
 # 3. Install PyTorch
 # ------------------------------------------------------------------------------
 if [[ "$IS_APPLE_SILICON" == "true" ]]; then
-    echo "[3/8] Installing PyTorch 2.7.0 for Apple Silicon (MPS)..."
-    uv pip install torch==2.7.0 torchvision torchaudio
+    echo "[3/8] Installing PyTorch 2.14.1 for Apple Silicon (MPS)..."
+    uv pip install torch==2.14.1 torchvision torchaudio
 else
     echo "[3/8] Installing PyTorch 2.7.0 with CUDA 12.6..."
     uv pip install torch==2.7.0+cu126 torchvision torchaudio \

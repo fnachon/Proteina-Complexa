@@ -43,10 +43,13 @@ import tmol
 import torch
 
 logger = logging.getLogger(__name__)
-from tmol.extern.openfold import residue_constants as rc
-from tmol.io.chain_deduction import chain_inds_for_pose_stack
-from tmol.score.score_function import ScoreFunction
-from tmol.score.score_types import ScoreType
+from openfold.np import residue_constants as rc
+from tmol import ScoreFunction, ScoreType
+
+try:  # tmol >= 0.2 (private module)
+    from tmol.io._chain_deduction import _chain_inds_for_pose_stack as chain_inds_for_pose_stack
+except ImportError:  # older tmol
+    from tmol.io.chain_deduction import chain_inds_for_pose_stack
 
 from proteinfoundation.rewards.base_reward import REWARD_KEY, BaseRewardModel, standardize_reward
 from proteinfoundation.utils.device_utils import get_best_torch_device
@@ -146,6 +149,58 @@ def convert_atom37_to_atom14_openfold(positions, aatype):
     return positions_atom14
 
 
+_ATOM14_TO_ATOMWORKS_CACHE: dict = {}
+
+
+def _atom14_to_atomworks_tables():
+    """Lookup tables to go from OpenFold atom14 / aatype to AtomWorks atom37 / token ids.
+
+    Returns:
+        slot: LongTensor [21, 14] destination atom37 slot (-1 when absent)
+        token: LongTensor [21] AtomWorks token id for each OpenFold restype (UNK -> 0)
+    """
+    if "t" not in _ATOM14_TO_ATOMWORKS_CACHE:
+        from atomworks.ml.encoding_definitions import UNIFIED_ATOM37_ENCODING as enc
+
+        slot = torch.full((21, 14), -1, dtype=torch.long)
+        token = torch.zeros(21, dtype=torch.long)
+        for i, rt in enumerate(rc.restypes):
+            name3 = rc.restype_1to3[rt]
+            token[i] = enc.token_to_idx[name3]
+            dest = {a: j for j, a in enumerate(enc.token_atoms[name3].tolist()) if a}
+            for k, a in enumerate(rc.restype_name_to_atom14_names[name3]):
+                if a and a in dest:
+                    slot[i, k] = dest[a]
+        _ATOM14_TO_ATOMWORKS_CACHE["t"] = (slot, token)
+    return _ATOM14_TO_ATOMWORKS_CACHE["t"]
+
+
+def pose_stack_from_openfold_dict(openfold_dict: dict, device: torch.device):
+    """Build a tmol PoseStack from {positions (atom14), aatype, chain_index} tensors."""
+    slot_t, token_t = _atom14_to_atomworks_tables()
+    pos = openfold_dict["positions"].to(device)
+    aatype = openfold_dict["aatype"].to(device).long()
+    chain = openfold_dict["chain_index"].to(device).long()
+    if pos.dim() == 5:  # legacy callers pass an extra leading singleton dim
+        pos = pos[0]
+    slot = slot_t.to(device)[aatype]  # [B, N, 14]
+    token = token_t.to(device)[aatype]  # [B, N]
+    valid = slot >= 0
+    # Padded atom14 slots go to a scratch slot (37) that is dropped afterwards,
+    # so they cannot overwrite real atoms.
+    idx = torch.where(valid, slot, torch.full_like(slot, 37)).unsqueeze(-1).expand(-1, -1, -1, 3)
+    coords37 = torch.zeros(*pos.shape[:2], 38, 3, dtype=pos.dtype, device=device)
+    coords37 = coords37.scatter(2, idx, pos * valid.unsqueeze(-1))[:, :, :37]
+    # Start a new chain wherever consecutive residues are not bonded (chain breaks /
+    # discontiguous motifs); otherwise tmol would rebuild the peptide bond.
+    # AtomWorks atom37 slots: N=0, C=2.
+    c_n = (coords37[:, :-1, 2].detach() - coords37[:, 1:, 0].detach()).norm(dim=-1)
+    broken = (c_n > 2.0) | (chain[:, :-1] != chain[:, 1:])
+    new_chain = torch.cat([torch.zeros_like(broken[:, :1]), broken], dim=1)
+    chain = torch.cumsum(new_chain.long(), dim=1)
+    return tmol.io.pose_stack_from_canonical_aa_atom37(coords37, token, chain)
+
+
 class TmolRewardModel(BaseRewardModel):
     """TMol-based interface energy reward model for protein structure optimization.
 
@@ -189,7 +244,7 @@ class TmolRewardModel(BaseRewardModel):
         if device is None:
             device = get_best_torch_device()
         if device.type == "mps":
-            logger.warning("TMOL does not support MPS. Falling back to CPU for TMOL scoring.")
+            logger.warning("TMOL scoring uses CPU tensors (its MPS support is an automatic Apple GPU offload, see TMOL_MPS_OFFLOAD).")
             device = torch.device("cpu")
         self.device = device
         self.structure_source = structure_source
@@ -256,7 +311,7 @@ class TmolRewardModel(BaseRewardModel):
 
         # Create pose_stack from PDB file
         if pdb_path is not None:
-            self.pose_stack = tmol.pose_stack_from_pdb(pdb_path, device=self.device)
+            self.pose_stack = tmol.pose_stack_from_file(pdb_path, self.device)
 
         # Create pose_stack from OpenFold dictionary
         elif openfold_dict is not None:
@@ -268,7 +323,7 @@ class TmolRewardModel(BaseRewardModel):
                 else:
                     openfold_dict_device[key] = value
 
-            self.pose_stack = tmol.pose_stack_from_openfold(openfold_dict_device)
+            self.pose_stack = pose_stack_from_openfold_dict(openfold_dict_device, self.device)
 
         # Override coordinates if provided
         if coords is not None:
@@ -610,7 +665,7 @@ def analyze_interface_interactions(
     if device is None:
         device = get_best_torch_device()
     if device.type == "mps":
-        logger.warning("TMOL does not support MPS. Falling back to CPU for TMOL scoring.")
+        logger.warning("TMOL scoring uses CPU tensors (its MPS support is an automatic Apple GPU offload, see TMOL_MPS_OFFLOAD).")
         device = torch.device("cpu")
     energy_model = TmolRewardModel(
         device=device,
@@ -735,7 +790,7 @@ def analyze_interface_hbonds(
     if device is None:
         device = get_best_torch_device()
     if device.type == "mps":
-        logger.warning("TMOL does not support MPS. Falling back to CPU for TMOL scoring.")
+        logger.warning("TMOL scoring uses CPU tensors (its MPS support is an automatic Apple GPU offload, see TMOL_MPS_OFFLOAD).")
         device = torch.device("cpu")
     return analyze_interface_interactions(
         pdb_path=pdb_path,
