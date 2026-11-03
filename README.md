@@ -1,4 +1,4 @@
-# Scaling Atomistic Protein Binder Design with Generative Pretraining and Test-Time Compute (ICLR 2026 Oral Paper)
+# Scaling Atomistic Protein Binder Design with Generative Pretraining and Test-Time Compute (ICLR 2026 Oral Presentation)
 
 <div align="center">
   <a href="https://kdidi.netlify.app/" target="_blank">Kieran&nbsp;Didi</a><sup>*</sup> &emsp;
@@ -40,7 +40,11 @@
 
 Find the Model Card++ for Proteina-Complexa [here](./assets/model_card/overview.md).
 
----
+
+## Latent generative search unlocks de novo design of untapped biomolecular interactions at scale
+
+The Proteina-Complexa codebase and models were also used to produce all generated binder candidates in *"Latent generative search unlocks de novo design of untapped biomolecular interactions at scale"*, available on bioRxiv, [https://www.biorxiv.org/content/10.64898/2026.09.12.751118v1](https://www.biorxiv.org/content/10.64898/2026.09.12.751118v1). This work experimentally validates the methods and models for diverse, new and challenging targets and in large-scale wet lab benchmarks.
+
 
 ## Overview
 
@@ -470,6 +474,8 @@ complexa design configs/search_ame_local_pipeline_mps_rf3.yaml \
     ++run_name=ame_mps_rf3 \
     ++generation.task_name=M0096_1chm
 ```
+
+See [docs](docs) for further instructions and examples. Generation examples should complete within minutes, producing binder candidate outputs.
 
 > **Known limitation: TMOL reward not supported for ligand binder / AME pipelines**
 >
