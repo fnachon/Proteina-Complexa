@@ -259,19 +259,12 @@ if [ "$FULL_INSTALL" = true ]; then
 
     echo "      -> Tmol..."
     if [[ "$IS_APPLE_SILICON" == "true" ]]; then
-        echo "      -> Apple Silicon: installing MPS-enabled tmol fork (fnachon/tmol)..."
-        TMOL_TORCH_PREFIX="$(python -c 'import os, torch; print(os.path.dirname(torch.__file__))')"
-        TMOL_TORCH_DIR="$TMOL_TORCH_PREFIX/share/cmake/Torch"
-        TMOL_CAFFE2_DIR="$TMOL_TORCH_PREFIX/share/cmake/Caffe2"
-
-        # On macOS systems with Homebrew libtorch, force CMake to link against
-        # the active env's PyTorch CMake package to avoid linker mismatches.
-        env TORCH_INSTALL_PREFIX="$TMOL_TORCH_PREFIX" \
-            CMAKE_PREFIX_PATH="$TMOL_TORCH_PREFIX" \
-            pip install "git+https://github.com/fnachon/tmol.git" \
-                -Ccmake.define.Torch_DIR="$TMOL_TORCH_DIR" \
-                -Ccmake.define.Caffe2_DIR="$TMOL_CAFFE2_DIR" \
-                -Ccmake.define.TMOL_BUILD_MPS=ON || echo "Warning: tmol install failed"
+        echo "      -> Apple Silicon: building upstream tmol (RosettaCommons/tmol master, Metal/MPS backend)..."
+        # MPS support is on master but not yet in a PyPI release (<= 0.2.0), so build from source.
+        # Source builds need PyTorch >= 2.14 and build deps installed up front (--no-build-isolation).
+        uv pip install "scikit-build-core>=0.10" "cmake>=3.24,<4" "pybind11>=2.12" ninja packaging
+        TMOL_ENABLE_MPS=ON uv pip install --no-build-isolation \
+            "git+https://github.com/RosettaCommons/tmol.git" || echo "Warning: tmol install failed"
     else
         uv pip install "git+https://github.com/uw-ipd/tmol.git@d8a6f7f9649d36e74440bca25246ee7c467ce490" || echo "Warning: tmol install failed"
     fi

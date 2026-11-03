@@ -98,7 +98,7 @@ source .venv/bin/activate
 
 #### macOS (Apple Silicon) Notes
 
-`build_uv_env.sh` auto-detects Apple Silicon and configures a compatible environment (PyTorch with MPS support, no CUDA-only wheel pins, JAX fallback handling, and tmol installation from the MPS fork at `fnachon/tmol`).
+`build_uv_env.sh` auto-detects Apple Silicon and configures a compatible environment (PyTorch with MPS support, no CUDA-only wheel pins, JAX fallback handling, and tmol built from upstream `RosettaCommons/tmol` master, which includes the Metal/MPS backend).
 
 For Apple Silicon / MPS runs, install Proteina-Complexa from the MPS-enabled fork:
 <https://github.com/fnachon/Proteina-Complexa>
@@ -132,7 +132,8 @@ conda create -n proteina-complexa python=3.13 -y
 source .venv/bin/activate
 conda run -n proteina-complexa pip install -e .
 conda run -n proteina-complexa pip install jax-mps
-conda run -n proteina-complexa pip install "git+https://github.com/fnachon/tmol.git"
+conda run -n proteina-complexa pip install "scikit-build-core>=0.10" "cmake>=3.24,<4" "pybind11>=2.12" ninja packaging
+conda run -n proteina-complexa env TMOL_ENABLE_MPS=ON pip install --no-build-isolation "git+https://github.com/RosettaCommons/tmol.git"
 conda run -n proteina-complexa complexa init uv --force
 source env.sh
 conda run -n proteina-complexa complexa download --complexa-all
@@ -222,27 +223,24 @@ complexa design configs/search_binder_local_pipeline_mps.yaml \
 >     # Pre-install 3.12-compatible versions of llvmlite/numba
 >     uv pip install "llvmlite>=0.41" "numba>=0.59" || true
 > fi
-> uv pip install "git+https://github.com/fnachon/tmol.git" || echo "Warning: tmol install failed"
+> uv pip install "git+https://github.com/RosettaCommons/tmol.git" || echo "Warning: tmol install failed"
 > ```
 >
 > This is not needed on all systems -- it depends on which versions of `llvmlite` and `numba`
 > your resolver picks up. If the default install works for you, no action is needed.
 
-> **Apple Silicon linker note (Homebrew + conda/PyTorch)**
+> **Apple Silicon tmol note**
 >
-> If tmol fails to link on macOS because CMake picks `/opt/homebrew/lib/libtorch*.dylib` instead of
-> the current conda env's PyTorch libraries, install tmol with explicit Torch/Caffe2 CMake paths:
+> Metal (MPS) support is in upstream tmol master but not yet in a PyPI release (latest 0.2.0), so `pip install tmol`
+> gives a CPU-only build. Build from source (needs PyTorch >= 2.14):
 >
 > ```bash
-> TMOL_TORCH_PREFIX=$(conda run -n proteina-complexa python -c "import os, torch; print(os.path.dirname(torch.__file__))")
-> conda run -n proteina-complexa env \
->     TORCH_INSTALL_PREFIX=$TMOL_TORCH_PREFIX \
->     CMAKE_PREFIX_PATH=$TMOL_TORCH_PREFIX \
->     pip install "git+https://github.com/fnachon/tmol.git" \
->         -Ccmake.define.Torch_DIR=$TMOL_TORCH_PREFIX/share/cmake/Torch \
->         -Ccmake.define.Caffe2_DIR=$TMOL_TORCH_PREFIX/share/cmake/Caffe2 \
->         -Ccmake.define.TMOL_BUILD_MPS=ON
+> pip install "scikit-build-core>=0.10" "cmake>=3.24,<4" "pybind11>=2.12" ninja packaging
+> TMOL_ENABLE_MPS=ON pip install --no-build-isolation "git+https://github.com/RosettaCommons/tmol.git"
 > ```
+>
+> MPS is an overlay on the CPU backend: poses stay on CPU tensors and tmol offloads LJ/LK and electrostatics to the
+> Apple GPU automatically (`TMOL_MPS_OFFLOAD=0` disables it). This matches `TmolRewardModel`, which already forces `cpu`.
 
 ### Option 2: Docker Container
 
