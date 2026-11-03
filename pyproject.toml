@@ -76,8 +76,6 @@ runtime_python = "3.13"
 requires_separate_foundry_env = true
 foundry_repo = "https://github.com/fnachon/foundry"
 foundry_env = "foundry"
-install_openbabel_via_conda = true
-openbabel_conda_channel = "conda-forge"
 proteina_clone_command = "git clone https://github.com/fnachon/Proteina-Complexa"
 foundry_install_command = "conda run -n foundry pip install \"rc-foundry[all] @ git+https://github.com/fnachon/foundry.git\""
 foundry_models_command = "conda run -n foundry foundry install base-models"
@@ -93,8 +91,6 @@ jax_metal_install_command_py313_legacy = "conda run -n proteina-complexa pip ins
 jax_metal_compat_env_var_example = "ENABLE_PJRT_COMPATIBILITY=1"
 complexa_init_command = "conda run -n proteina-complexa complexa init uv --force"
 complexa_download_command = "conda run -n proteina-complexa complexa download --complexa-all"
-openbabel_install_command = "conda install -n proteina-complexa -c conda-forge openbabel -y"
-rdkit_install_command = "conda install -n proteina-complexa -c conda-forge rdkit -y"
 rf3_exec_env_var_example = "RF3_EXEC_PATH=$(conda run -n foundry which rf3)"
 rf3_ckpt_env_var_example = "RF3_CKPT_PATH=$HOME/.foundry/checkpoints/rf3_foundry_01_24_latest_remapped.ckpt"
 

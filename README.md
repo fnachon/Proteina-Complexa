@@ -85,6 +85,8 @@ Measured impact: on a 100-GPU, 200x10 best-of-N search job we observed a ~5x red
 > **Platform support:** Linux and macOS are supported. For full CUDA-heavy workflows (AF2/RF3 reward-guided search and binder refolding), Linux + NVIDIA GPU is recommended. For Apple Silicon, use the dedicated `*_mps.yaml` presets documented below (`*_mps_rf3.yaml` files are backward-compatible aliases).
 >
 > **Linux note:** Ubuntu 22.04+ is recommended. Ubuntu 20.04 may throw GLIBC errors due to older system libraries.
+>
+> **Versions:** the UV script targets Python 3.13. On Linux it installs PyTorch 2.7.0+cu126; on Apple Silicon it installs PyTorch 2.14.1 (the minimum for building the Metal-enabled tmol, see below).
 
 ```bash
 git clone https://github.com/fnachon/Proteina-Complexa
@@ -98,7 +100,7 @@ source .venv/bin/activate
 
 #### macOS (Apple Silicon) Notes
 
-`build_uv_env.sh` auto-detects Apple Silicon and configures a compatible environment (PyTorch with MPS support, no CUDA-only wheel pins, JAX fallback handling, and tmol built from upstream `RosettaCommons/tmol` master, which includes the Metal/MPS backend).
+`build_uv_env.sh` auto-detects Apple Silicon and configures a compatible environment in `.venv` (PyTorch 2.14.1 with MPS, no CUDA-only wheel pins, `jax-mps`, and tmol built from upstream `RosettaCommons/tmol` master, which includes the Metal/MPS backend). The conda recipe below installs the same stack into a conda environment instead; use one or the other, not both.
 
 For Apple Silicon / MPS runs, install Proteina-Complexa from the MPS-enabled fork:
 <https://github.com/fnachon/Proteina-Complexa>
@@ -126,22 +128,30 @@ conda run -n foundry pip install torch
 conda run -n foundry pip install "rc-foundry[all] @ git+https://github.com/fnachon/foundry.git"
 conda run -n foundry foundry install base-models
 
-# 2) Proteina-Complexa runtime environment
+# 2) Proteina-Complexa runtime environment (conda + pip; no uv/.venv needed)
 conda create -n proteina-complexa python=3.13 -y
-./env/build_uv_env.sh --python 3.13
-source .venv/bin/activate
-conda run -n proteina-complexa pip install -e .
-conda run -n proteina-complexa pip install jax-mps
-conda run -n proteina-complexa pip install "scikit-build-core>=0.10" "cmake>=3.24,<4" "pybind11>=2.12" ninja packaging
-conda run -n proteina-complexa env TMOL_ENABLE_MPS=ON pip install --no-build-isolation "git+https://github.com/RosettaCommons/tmol.git"
-conda run -n proteina-complexa complexa init uv --force
-source env.sh
-conda run -n proteina-complexa complexa download --complexa-all
+conda activate proteina-complexa
+python -m pip install torch==2.14.1 torchvision torchaudio     # >= 2.14 is required to build tmol with Metal
+python -m pip install -e .
+python -m pip install torch_geometric
+python -m pip install graphein==1.7.7 --no-deps
+python -m pip install "atomworks[ml,openbabel,dev]"     # also provides rdkit + openbabel for ligand workflows
 
-# 3) Optional but recommended for ligand workflows
-conda install -n proteina-complexa -c conda-forge openbabel -y
-conda install -n proteina-complexa -c conda-forge rdkit -y
+# ColabDesign / AF2 on JAX (Python 3.13 compatibility pins)
+python -m pip install colabdesign==1.1.1 alphafold-colabfold==2.3.7 chex==0.1.86 dm-haiku==0.0.12 optax==0.2.2 flax==0.9.0
+python -m pip install jax-mps
+python -m pip install -e community_models/colabdesign
+
+# tmol with the Metal backend (not in PyPI yet; see the tmol note below)
+python -m pip install "scikit-build-core>=0.10" "cmake>=3.24,<4" "pybind11>=2.12" ninja packaging
+TMOL_ENABLE_MPS=ON python -m pip install --no-build-isolation "git+https://github.com/RosettaCommons/tmol.git"
+
+complexa init uv --force
+source env.sh
+complexa download --complexa-all
 ```
+
+> **Do not install `rdkit`/`openbabel` from conda-forge into this env.** They pull a conda NumPy/OpenBLAS built on `llvm-openmp`, which collides with the `libomp` bundled in the PyTorch wheel and aborts every `import torch` with `OMP: Error #15`. The pip packages installed by `atomworks[openbabel]` are sufficient.
 
 Wire Foundry assets into Complexa (RF3 + MPNN checkpoints):
 
@@ -212,23 +222,6 @@ complexa design configs/search_binder_local_pipeline_mps.yaml \
     ++generation.task_name=02_PDL1
 ```
 
-> **Legacy Python 3.12 note**
->
-> tmol depends on `sparse` -> `numba` -> `llvmlite`, and the pinned versions of `llvmlite` are
-> sometimes incompatible with Python 3.12. If you intentionally use Python 3.12 and install fails during the tmol step, add the following
-> workaround to `build_uv_env.sh` before the tmol install line:
->
-> ```bash
-> if [[ "$PYTHON_VERSION" == "3.12" ]]; then
->     # Pre-install 3.12-compatible versions of llvmlite/numba
->     uv pip install "llvmlite>=0.41" "numba>=0.59" || true
-> fi
-> uv pip install "git+https://github.com/RosettaCommons/tmol.git" || echo "Warning: tmol install failed"
-> ```
->
-> This is not needed on all systems -- it depends on which versions of `llvmlite` and `numba`
-> your resolver picks up. If the default install works for you, no action is needed.
-
 > **Apple Silicon tmol note**
 >
 > Metal (MPS) support is in upstream tmol master but not yet in a PyPI release (latest 0.2.0), so `pip install tmol`
@@ -240,7 +233,8 @@ complexa design configs/search_binder_local_pipeline_mps.yaml \
 > ```
 >
 > MPS is an overlay on the CPU backend: poses stay on CPU tensors and tmol offloads LJ/LK and electrostatics to the
-> Apple GPU automatically (`TMOL_MPS_OFFLOAD=0` disables it). This matches `TmolRewardModel`, which already forces `cpu`.
+> Apple GPU automatically (`TMOL_MPS_OFFLOAD=0` disables it). This matches `TmolRewardModel`, which forces `cpu` tensors.
+> The interface reward uses block-pair hbond/electrostatics, which tmol does not offload, so expect no speedup there.
 
 ### Option 2: Docker Container
 
