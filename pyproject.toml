@@ -85,7 +85,7 @@ tmol_install_command = "conda run -n proteina-complexa env TMOL_ENABLE_MPS=ON pi
 # Legacy Python 3.12 path:
 jax_metal_install_command = "conda run -n proteina-complexa pip install \"jax==0.4.26\" \"jaxlib==0.4.26\" \"jax-metal==0.1.0\""
 # Default Python 3.13 path:
-jax_mps_install_command_py313 = "conda run -n proteina-complexa pip install \"jax-mps>=0.9,<0.10\""
+jax_mps_install_command_py313 = "conda run -n proteina-complexa pip install \"jax==0.10.2\" \"jaxlib==0.10.2\" \"jax-mps>=0.10.11,<0.11\""
 jax_metal_install_command_py313 = "conda run -n proteina-complexa pip install \"jax==0.4.38\" \"jaxlib==0.4.38\" \"jax-metal==0.1.0\""
 jax_metal_install_command_py313_legacy = "conda run -n proteina-complexa pip install \"jax==0.4.38\" \"jaxlib==0.4.38\" \"jax-metal==0.1.0\""
 jax_metal_compat_env_var_example = "ENABLE_PJRT_COMPATIBILITY=1"

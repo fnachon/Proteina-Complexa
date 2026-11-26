@@ -220,8 +220,10 @@ if [ "$FULL_INSTALL" = true ]; then
             optax==0.2.2 \
             flax==0.9.0
         echo "      -> JAX + jax-mps (experimental Apple Silicon backend)..."
-        # jax-mps >= 0.10 needs jax >= 0.10, which dm-haiku (used by AF2/ColabDesign) cannot import.
-        if ! uv pip install "jax-mps>=0.9,<0.10"; then
+        # jax-mps < 0.10.11 returns wrong rows for gathers with reversed indices (e.g. AF2's MSA shuffle), and
+        # 0.10.11 needs jax 0.10. dm-haiku 0.0.16 works with jax 0.10.2 once ColabDesign avoids the removed
+        # jnp.clip(a_min=, a_max=) keywords (patched in community_models/colabdesign).
+        if ! uv pip install "jax==0.10.2" "jaxlib==0.10.2" "jax-mps>=0.10.11,<0.11"; then
             echo "Warning: jax-mps install failed; falling back to jax-metal compatibility pins."
             uv pip install jax==0.4.38 jaxlib==0.4.38 jax-metal==0.1.0
         fi
