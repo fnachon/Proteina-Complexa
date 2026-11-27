@@ -220,7 +220,7 @@ conda create -n proteina-complexa python=3.13 -y
 ./env/build_uv_env.sh --python 3.13
 source .venv/bin/activate
 conda run -n proteina-complexa pip install -e .
-conda run -n proteina-complexa pip install jax-mps
+conda run -n proteina-complexa pip install "jax==0.10.2" "jaxlib==0.10.2" "jax-mps>=0.10.11,<0.11"
 conda install -n proteina-complexa -c conda-forge openbabel -y
 conda install -n proteina-complexa -c conda-forge rdkit -y
 

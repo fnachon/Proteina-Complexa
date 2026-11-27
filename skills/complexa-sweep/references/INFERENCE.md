@@ -290,7 +290,7 @@ conda create -n proteina-complexa python=3.13 -y
 ./env/build_uv_env.sh --python 3.13
 source .venv/bin/activate
 conda run -n proteina-complexa pip install -e .
-conda run -n proteina-complexa pip install jax-mps
+conda run -n proteina-complexa pip install "jax==0.10.2" "jaxlib==0.10.2" "jax-mps>=0.10.11,<0.11"
 conda run -n proteina-complexa complexa init uv --force
 source env.sh
 conda run -n proteina-complexa complexa download --complexa-all
@@ -696,7 +696,7 @@ If MPS is still unavailable, Complexa will fall back to CPU and print the exact 
 
 ```bash
 # Python 3.13 (default preferred path)
-conda run -n proteina-complexa pip install jax-mps
+conda run -n proteina-complexa pip install "jax==0.10.2" "jaxlib==0.10.2" "jax-mps>=0.10.11,<0.11"
 
 ++generation.refinement.algorithm=sequence_hallucination \
 ++generation.refinement.jax_backend=mps
